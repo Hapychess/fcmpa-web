@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FCMPA - Free Chess Model Property by AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loader" role="status" aria-label="Loading">
+    <div class="knight">♞</div>
+    <strong class="word"><i>F</i><i>C</i><i>M</i><i>P</i><i>A</i></strong>
+    <div class="bar"><span id="barFill"></span></div>
+    <small id="percent">0%</small>
+  </div>
+
+  <header class="top">
+    <button type="button" class="brand" data-go="menu">FCMPA</button>
+    <small>Free Chess Model Property by AI</small>
+  </header>
+
+  <main>
+    <section class="view" id="menu" hidden>
+      <h1 class="hero"><span>Chess assets.</span><span>Free.</span></h1>
+      <nav>
+        <button type="button" class="tile" data-go="pieces"><em>01</em><b>View Chess Pieces</b><i>→</i></button>
+        <button type="button" class="tile" data-go="boards"><em>02</em><b>View Boards</b><i>→</i></button>
+        <button type="button" class="tile" data-go="sounds"><em>03</em><b>View Sound Effects</b><i>→</i></button>
+      </nav>
+    </section>
+
+    <section class="view" id="pieces" hidden>
+      <button type="button" class="back" data-go="menu">← Menu</button>
+      <h1>Pieces</h1>
+      <div class="tabs">
+        <button type="button" data-skin="modern" class="on">Modern</button>
+        <button type="button" data-skin="wood">Wood</button>
+        <button type="button" data-skin="pixel">Pixel</button>
+        <button type="button" data-skin="geometric">Geometric</button>
+        <button type="button" data-skin="crystal">Crystal</button>
+        <button type="button" data-skin="coin">Coin</button>
+      </div>
+      <button type="button" class="btn" id="allPieces">Download all (.zip)</button>
+      <div class="list" id="pieceList"></div>
+    </section>
+
+    <section class="view" id="boards" hidden>
+      <button type="button" class="back" data-go="menu">← Menu</button>
+      <h1>Boards</h1>
+      <div class="list" id="boardList"></div>
+    </section>
+
+    <section class="view" id="sounds" hidden>
+      <button type="button" class="back" data-go="menu">← Menu</button>
+      <h1>Sounds</h1>
+      <button type="button" class="btn" id="allSounds">Download all (.zip)</button>
+      <div class="sounds" id="soundList"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
