@@ -1,0 +1,103 @@
+:root { --bg: #0c0c0d; --fg: #f2f1ed; --mute: #85847f; --line: #26262a; --ease: cubic-bezier(.2,.8,.2,1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); line-height: 1.4; overflow-x: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+/* ---------- Loading ---------- */
+#loader { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; transition: transform .8s var(--ease), visibility .8s; }
+#loader.done { transform: translateY(-100%); visibility: hidden; }
+.knight { font-size: 4.5rem; line-height: 1; animation: jump 1s var(--ease) infinite; }
+.word { letter-spacing: .5em; padding-left: .5em; }
+.word i { display: inline-block; font-style: normal; animation: rise .6s var(--ease) both; }
+.word i:nth-child(2) { animation-delay: .1s; }
+.word i:nth-child(3) { animation-delay: .2s; }
+.word i:nth-child(4) { animation-delay: .3s; }
+.word i:nth-child(5) { animation-delay: .4s; }
+.bar { width: 160px; height: 2px; background: var(--line); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--fg); transform-origin: left; transform: scaleX(0); }
+#percent { color: var(--mute); font-variant-numeric: tabular-nums; }
+
+/* ---------- Kerangka ---------- */
+.top { gap: 12px; display: flex; justify-content: space-between; align-items: center; width: min(760px, 100%); margin: auto; padding: 20px; }
+.top small { color: var(--mute); text-align: right; }
+.brand { font-weight: 800; letter-spacing: .25em; }
+.view { width: min(760px, 100%); margin: auto; padding: 16px 20px 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.view > * { animation: rise .6s var(--ease) both; }
+.view > :nth-child(2) { animation-delay: .07s; }
+.view > :nth-child(3) { animation-delay: .14s; }
+.view > :nth-child(4) { animation-delay: .21s; }
+h1 { font-size: clamp(2.4rem, 10vw, 4rem); letter-spacing: -.04em; line-height: 1; }
+.hero { padding: 36px 0 24px; }
+.hero span { display: block; animation: rise .8s var(--ease) both; }
+.hero span + span { color: var(--mute); animation-delay: .15s; }
+
+/* ---------- Menu ---------- */
+.tile { width: 100%; display: flex; align-items: center; gap: 18px; padding: 28px 0; border-top: 1px solid var(--line); text-align: left; position: relative; }
+.tile::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--fg); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease); }
+.tile:hover::after, .tile:active::after { transform: scaleX(1); }
+.tile em { font-style: normal; color: var(--mute); font-size: .8rem; }
+.tile b { flex: 1; font-size: 1.35rem; font-weight: 500; transition: transform .4s var(--ease); }
+.tile i { font-style: normal; animation: nudge 1.6s ease-in-out infinite; }
+.tile:hover b, .tile:active b { transform: translateX(10px); }
+
+/* ---------- Kontrol ---------- */
+.back { justify-self: start; color: var(--mute); font-size: .9rem; padding: 8px 0; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+.tabs button { flex: none; padding: 9px 16px; border-radius: 99px; color: var(--mute); transition: background .35s, color .35s, transform .35s var(--ease); }
+.tabs .on { background: var(--fg); color: var(--bg); transform: scale(1.04); }
+.btn { width: 100%; min-height: 48px; border: 1px solid var(--fg); border-radius: 99px; font-weight: 600; position: relative; overflow: hidden; transition: background .3s, color .3s, transform .2s; }
+.btn:hover { background: var(--fg); color: var(--bg); }
+button:active { transform: scale(.95); }
+.ok { animation: blink .7s var(--ease); }
+
+/* ---------- Kartu ---------- */
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.card { display: grid; gap: 12px; opacity: 0; transform: translateY(40px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.card.in { opacity: 1; transform: none; }
+.card h2 { font-size: .85rem; font-weight: 500; color: var(--mute); text-transform: uppercase; letter-spacing: .15em; border-top: 1px solid var(--line); padding-top: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; }
+.pair canvas { width: 100%; height: auto; border-radius: 14px; background: #2a2a2f; transition: transform .4s var(--ease); }
+.pair div + div canvas { background: #bdbbb4; }
+.pair canvas:hover { transform: translateY(-6px) rotate(-3deg); }
+.pop { animation: pop .5s var(--ease); }
+.pair button, .row button { padding: 10px 4px; font-size: .8rem; color: var(--mute); transition: color .2s, transform .2s; }
+.pair button { width: 100%; }
+.pair button:hover, .row button:hover { color: var(--fg); }
+.card > canvas { width: 100%; height: auto; border-radius: 12px; transition: transform .5s var(--ease); }
+.card > canvas:hover { transform: scale(1.02); }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 640px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.sounds { display: grid; }
+.sound { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); animation: rise .6s var(--ease) both; }
+.sound b { flex: 1; font-weight: 500; }
+.play { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); transition: background .3s, color .3s, transform .2s; }
+.play:hover { background: var(--fg); color: var(--bg); }
+.get { font-size: .8rem; color: var(--mute); padding: 10px 0; }
+.wave { display: flex; align-items: center; gap: 3px; height: 24px; }
+.wave i { width: 2px; height: 4px; background: var(--mute); }
+.sound.playing { animation: none; }
+.playing .wave i { animation: wave .35s ease-in-out 2; }
+.playing .wave i:nth-child(even) { animation-delay: .1s; }
+@keyframes wave { 50% { height: 22px; background: var(--fg); } }
+/* ---------- Tombol download: dibuat jelas ---------- */
+.pair button, .row button, .get { background: var(--fg); color: var(--bg); border-radius: 99px; font-weight: 600; font-size: .75rem; min-height: 40px; padding: 8px 10px; }
+.pair button:hover, .row button:hover, .get:hover { color: var(--bg); opacity: .85; }
+.pair span { display: block; font-size: .8rem; color: var(--mute); margin: 6px 0; }
+.btn:not(.ghost) { background: var(--fg); color: var(--bg); }
+.btn.ghost:hover { background: var(--fg); color: var(--bg); }
+.card small { color: var(--mute); text-align: center; }
+.row { grid-template-columns: 1fr; gap: 6px; }
+.sound b { min-width: 0; }
+@media (max-width: 420px) { .wave { display: none; } }
+
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes jump { 50% { transform: translateY(-18px) rotate(-10deg); } }
+@keyframes nudge { 50% { transform: translateX(8px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.5) rotate(-12deg); } }
+@keyframes blink { 40% { opacity: .3; transform: scale(.94); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation: none !important; transition: none !important; }
+}
