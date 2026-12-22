@@ -466,7 +466,7 @@ function chessRules() {
     return rest.every(p => p.type === "bishop" && p.shade === rest[0].shade);
   }
 
-  return { newGame, inCheck, legalMoves, play, hasMove, deadPosition };
+  return { newGame, inCheck, candidates, legalMoves, play, hasMove, deadPosition };
 }
 
 /* ---------- Board page logic (copied into the board script) ---------- */
@@ -474,8 +474,13 @@ function runBoard() {
   const boardEl = document.getElementById("board");
   const statusEl = document.getElementById("status");
   const picker = document.getElementById("promotion");
-  const connected = PIECES_PATH !== "";
-  const imageFor = piece => PIECES_PATH + "fcmpa_" + PIECE_STYLE + "_" + piece.side + "_" + piece.type + ".png";
+  const loaded = window.FCMPA_PIECES;      // used by the FCMPA Playtest page
+  const connected = PIECES_PATH !== "" || Boolean(loaded);
+  const botSide = window.FCMPA_BOT_SIDE || BOT_SIDE;
+  const botTurn = () => LEGAL_MOVES && connected && window.FCMPA_BOT && !over && state.turn === botSide;
+  let timer;
+  const imageFor = piece => loaded ? loaded[piece.side + "_" + piece.type]
+    : PIECES_PATH + "fcmpa_" + PIECE_STYLE + "_" + piece.side + "_" + piece.type + ".png";
   const name = side => side === "white" ? "White" : "Black";
   let state, selected, targets, last, over, seen;
 
@@ -492,6 +497,17 @@ function runBoard() {
     statusEl.textContent = connected ? "White to move"
       : "Empty board. Set PIECES_PATH in script.js to connect your piece images.";
     render();
+    askBot();
+  }
+
+  // waits a moment so the screen updates, then lets the bot move
+  function askBot() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!botTurn()) return;
+      const move = window.FCMPA_BOT.choose(state, Rules);
+      if (move) commit(move, move.flag === "promote" ? "queen" : undefined);
+    }, 450);
   }
 
   function image(piece) {
@@ -522,7 +538,7 @@ function runBoard() {
   }
 
   function click(r, c) {
-    if (!connected || over || !picker.hidden) return;
+    if (!connected || over || !picker.hidden || botTurn()) return;
     const piece = state.board[r][c];
     const own = piece && (LEGAL_MOVES ? piece.side === state.turn
       : selected && piece.side === state.board[selected[0]][selected[1]].side);
@@ -581,6 +597,7 @@ function runBoard() {
     } else statusEl.textContent = "Free move mode";
     playSound(sound);
     render();
+    askBot();
   }
 
   document.getElementById("restart").onclick = () => { reset(); playSound("start"); };
@@ -590,6 +607,136 @@ function runBoard() {
   boardEl.style.backgroundImage = "url(" + texture.toDataURL() + ")";
   reset();
 }
+
+/* ---------- Chess bots (each download is one self-contained file) ---------- */
+function makeBot(info) {
+  const VALUE = { pawn: 100, knight: 320, bishop: 330, rook: 500, queen: 900, king: 0 };
+  let Rules, deadline;
+
+  function moves(state, capturesOnly) {
+    const list = [];
+    state.board.forEach((row, r) => row.forEach((piece, c) => {
+      if (!piece || piece.side !== state.turn) return;
+      for (const move of Rules.candidates(state, r, c)) {
+        const target = state.board[move.to[0]][move.to[1]];
+        const gain = target ? VALUE[target.type] : move.flag === "ep" ? 100 : 0;
+        if (capturesOnly && !gain && move.flag !== "promote") continue;
+        const order = (gain ? gain * 10 - VALUE[piece.type] / 10 : 0) + (move.flag === "promote" ? 8000 : 0);
+        list.push({ move, gain, order });
+      }
+    }));
+    return list.sort((a, b) => b.order - a.order);
+  }
+
+  // plays a move, or returns null if it leaves the king in check
+  function tryMove(state, move) {
+    const next = Rules.play(state, move);
+    return Rules.inCheck(next, state.turn) ? null : next;
+  }
+
+  // score from the point of view of the side to move
+  function evaluate(state) {
+    let score = 0, material = 0;
+    state.board.forEach(row => row.forEach(p => { if (p) material += VALUE[p.type]; }));
+    state.board.forEach((row, r) => row.forEach((p, c) => {
+      if (!p) return;
+      let v = VALUE[p.type];
+      if (info.level >= 4) {
+        const centre = 7 - Math.abs(3.5 - r) - Math.abs(3.5 - c);
+        const forward = p.side === "white" ? 6 - r : r - 1;
+        if (p.type === "knight" || p.type === "bishop") v += centre * 7;
+        else if (p.type === "pawn") v += forward * 6 + centre * 3;
+        else if (p.type === "queen") v += centre * 2;
+        else if (p.type === "king") v += material > 3000 ? forward < 0 ? 20 - Math.abs(3.5 - c) * -8 : -forward * 15 : centre * 10;
+      }
+      score += p.side === state.turn ? v : -v;
+    }));
+    return score;
+  }
+
+  function quiet(state, alpha, beta, depth) {
+    const stand = evaluate(state);
+    if (stand >= beta || depth === 0) return stand;
+    alpha = Math.max(alpha, stand);
+    for (const { move } of moves(state, true)) {
+      const next = tryMove(state, move);
+      if (!next) continue;
+      const score = -quiet(next, -beta, -alpha, depth - 1);
+      if (score >= beta) return score;
+      alpha = Math.max(alpha, score);
+    }
+    return alpha;
+  }
+
+  function search(state, depth, alpha, beta, ply) {
+    if (deadline && Date.now() > deadline) throw "time";
+    if (state.quiet >= 100) return 0;
+    if (depth === 0) return info.level >= 4 ? quiet(state, alpha, beta, 4) : evaluate(state);
+    let legal = 0;
+    for (const { move } of moves(state)) {
+      const next = tryMove(state, move);
+      if (!next) continue;
+      legal++;
+      const score = -search(next, depth - 1, -beta, -alpha, ply + 1);
+      if (score >= beta) return score;
+      alpha = Math.max(alpha, score);
+    }
+    if (!legal) return Rules.inCheck(state, state.turn) ? -100000 + ply : 0;
+    return alpha;
+  }
+
+  function choose(state, rules) {
+    Rules = rules;
+    deadline = 0;
+    const root = moves(state).filter(m => tryMove(state, m.move));
+    if (!root.length) return null;
+    root.sort(() => Math.random() - 0.5);
+    const mates = m => {
+      const next = tryMove(state, m.move);
+      return Rules.inCheck(next, next.turn) && !Rules.hasMove(next);
+    };
+    if (info.level === 1) return root[0].move;
+    if (info.level === 2)
+      return (root.find(mates) || root.slice().sort((a, b) => b.gain - a.gain)[0]).move;
+
+    let best = root[0].move;
+    const maxDepth = info.level === 3 ? 2 : info.level === 4 ? 3 : 6;
+    const started = Date.now();
+    for (let depth = info.level === 5 ? 1 : maxDepth; depth <= maxDepth; depth++) {
+      // Titan searches deeper until its time is up
+      deadline = info.level === 5 && depth > 2 ? started + 2000 : 0;
+      try {
+        let alpha = -1000000, found = best;
+        const ordered = [...root].sort((a, b) => (b.move === best) - (a.move === best) || b.order - a.order);
+        for (const { move } of ordered) {
+          const score = -search(tryMove(state, move), depth - 1, -1000000, -alpha, 1);
+          if (score > alpha) { alpha = score; found = move; }
+        }
+        best = found;
+        if (alpha > 90000) break;
+      } catch (error) {
+        if (error !== "time") throw error;
+        break;
+      }
+    }
+    return best;
+  }
+
+  return { ...info, choose };
+}
+
+const BOTS = [
+  { id: "pebble", name: "Pebble", version: "1.0", level: 1, style: "Beginner", about: "Plays any legal move at random." },
+  { id: "hunter", name: "Hunter", version: "2.0", level: 2, style: "Aggressive", about: "Grabs the biggest piece it can, even if it gets taken back." },
+  { id: "guard", name: "Guard", version: "3.0", level: 3, style: "Careful", about: "Looks 2 moves ahead and counts material." },
+  { id: "scholar", name: "Scholar", version: "4.0", level: 4, style: "Positional", about: "Looks 3 moves ahead, likes the centre and finishes captures." },
+  { id: "titan", name: "Titan", version: "5.0", level: 5, style: "Strongest", about: "Searches as deep as it can in about 2 seconds." }
+];
+const botFile = bot => `// FCMPA Bot: ${bot.name} v${bot.version}
+// Use it: save as "bot.js" next to the board's index.html,
+// or paste this whole file at the bottom of the board's script.js
+window.FCMPA_BOT = (${makeBot.toString()})(${JSON.stringify(bot)});
+`;
 
 /* Builds the 3 files for one board */
 function boardFiles(board) {
@@ -608,6 +755,7 @@ function boardFiles(board) {
     <div id="promotion" hidden></div>
   </div>
   <button type="button" id="restart">New game</button>
+  <script src="bot.js"><\/script>
   <script src="script.js"><\/script>
 </body>
 </html>
@@ -643,6 +791,9 @@ const PIECE_STYLE = "modern";    // modern, wood, pixel, geometric, crystal, coi
 
 // LEGAL MOVES: true = real chess rules, false = move pieces freely
 const LEGAL_MOVES = true;
+
+// BOT: save a bot file as "bot.js" next to index.html (needs LEGAL_MOVES = true)
+const BOT_SIDE = "black";        // the colour the bot plays
 
 /* ===== CODE ===== */
 
@@ -806,6 +957,66 @@ SOUNDS.forEach(([id, label], index) => {
   $("soundList").append(row);
 });
 $("allSounds").onclick = () => save(makeZip(SOUNDS.map(([id]) => [`fcmpa_${id}.wav`, toWav(id)])), "fcmpa_sounds.zip");
+
+/* Bots */
+for (const bot of BOTS) {
+  const download = button("⬇ Download Bot (.js)", () =>
+    save(new Blob([botFile(bot)], { type: "text/javascript" }), `fcmpa_bot_${bot.id}_v${bot.version}.js`));
+  download.className = "btn";
+  const play = button("▶ Playtest", () => { $("botSelect").value = bot.id; show("playtest"); startTest(); });
+  play.className = "btn ghost";
+  $("botList").append(el("article", { className: "card" },
+    el("h2", { textContent: `${bot.name} · v${bot.version}` }),
+    el("div", { className: "stars", textContent: "●".repeat(bot.level) + "○".repeat(5 - bot.level) + "  " + bot.style }),
+    el("p", { textContent: bot.about }), play, download));
+}
+$("allBots").onclick = () => save(makeZip(BOTS.map(bot =>
+  [`fcmpa_bot_${bot.id}_v${bot.version}.js`, botFile(bot)])), "fcmpa_bots.zip");
+
+/* Playtest: runs a board script inside a sandboxed frame */
+for (const board of BOARDS) $("boardSelect").append(new Option(board.name, board.id));
+for (const tab of document.querySelectorAll("[data-skin]")) $("styleSelect").append(new Option(tab.textContent, tab.dataset.skin));
+for (const bot of BOTS) $("botSelect").append(new Option(`${bot.name} v${bot.version}`, bot.id));
+$("botSelect").append(new Option("My bot file", "custom"));
+$("botSelect").value = "guard";
+
+const readFile = async input => input.files[0] ? input.files[0].text() : null;
+const inline = code => "<script>\n" + code.replace(/<\/script/gi, "<\\/script") + "\n<\/script>";
+
+async function startTest() {
+  const note = $("testNote");
+  const board = BOARDS.find(b => b.id === $("boardSelect").value);
+  const [, css, builtIn] = boardFiles(board).map(file => file[1]);
+  const uploaded = await readFile($("scriptFile"));
+  if (uploaded && !uploaded.includes("FCMPA_PIECES")) {
+    note.textContent = "That script cannot be tested. Load a board script.js downloaded from this version of FCMPA.";
+    return;
+  }
+  const choice = $("botSelect").value;
+  const bot = choice === "custom" ? await readFile($("botFileInput"))
+    : choice ? botFile(BOTS.find(b => b.id === choice)) : "";
+  if (bot === null) {
+    note.textContent = "Choose your bot file first.";
+    return;
+  }
+  const canvas = el("canvas", { width: 256, height: 256 });
+  const images = {};
+  for (const side of ["white", "black"]) for (const [type] of TYPES) {
+    drawPiece(canvas, type, side, $("styleSelect").value);
+    images[`${side}_${type}`] = canvas.toDataURL();
+  }
+  const setup = `window.FCMPA_PIECES = ${JSON.stringify(images)};
+window.FCMPA_BOT_SIDE = "${$("sideSelect").value === "white" ? "black" : "white"}";
+window.onerror = message => { const s = document.getElementById("status"); if (s) s.textContent = "Script error: " + message; };`;
+  note.textContent = uploaded ? "Testing your script." : "Testing the built-in " + board.name + " board.";
+  $("frame").srcdoc = '<!DOCTYPE html><meta charset="UTF-8"><style>' + css + "body{min-height:0;justify-content:flex-start}#wrap{width:100%}</style>" +
+    '<p id="status"></p><div id="wrap"><div id="board"></div><div id="promotion" hidden></div></div>' +
+    '<button type="button" id="restart">New game</button>' +
+    inline(setup) + (bot ? inline(bot) : "") + inline(uploaded || builtIn);
+  $("frame").hidden = false;
+}
+$("startTest").onclick = startTest;
+new ResizeObserver(() => $("frame").style.height = $("frame").clientWidth + 130 + "px").observe($("frame"));
 
 /* ---------- Animation ---------- */
 const reveal = new IntersectionObserver(entries => entries.forEach(entry => {
