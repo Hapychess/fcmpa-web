@@ -26,6 +26,8 @@
         <button type="button" class="tile" data-go="pieces"><em>01</em><b>View Chess Pieces</b><i>→</i></button>
         <button type="button" class="tile" data-go="boards"><em>02</em><b>View Boards</b><i>→</i></button>
         <button type="button" class="tile" data-go="sounds"><em>03</em><b>View Sound Effects</b><i>→</i></button>
+        <button type="button" class="tile" data-go="bots"><em>04</em><b>View Chess Bots</b><i>→</i></button>
+        <button type="button" class="tile" data-go="playtest"><em>05</em><b>Playtest</b><i>→</i></button>
       </nav>
     </section>
 
@@ -55,6 +57,29 @@
       <h1>Sounds</h1>
       <button type="button" class="btn" id="allSounds">Download all (.zip)</button>
       <div class="sounds" id="soundList"></div>
+    </section>
+
+    <section class="view" id="bots" hidden>
+      <button type="button" class="back" data-go="menu">← Menu</button>
+      <h1>Bots</h1>
+      <button type="button" class="btn" id="allBots">⬇ Download all 5 bots (.zip)</button>
+      <div class="list" id="botList"></div>
+    </section>
+
+    <section class="view" id="playtest" hidden>
+      <button type="button" class="back" data-go="menu">← Menu</button>
+      <h1>Playtest</h1>
+      <div class="form">
+        <label>Your board script.js (optional)<input type="file" id="scriptFile" accept=".js,text/javascript"></label>
+        <label>Built-in board (if no file)<select id="boardSelect"></select></label>
+        <label>Piece style<select id="styleSelect"></select></label>
+        <label>Opponent<select id="botSelect"><option value="">2 players</option></select></label>
+        <label>My bot file (for "My bot file")<input type="file" id="botFileInput" accept=".js,text/javascript"></label>
+        <label>You play<select id="sideSelect"><option value="white">White</option><option value="black">Black</option></select></label>
+      </div>
+      <button type="button" class="btn" id="startTest">▶ Start test</button>
+      <small id="testNote">Only load files you trust.</small>
+      <iframe id="frame" title="Board playtest" sandbox="allow-scripts" hidden></iframe>
     </section>
   </main>
 
